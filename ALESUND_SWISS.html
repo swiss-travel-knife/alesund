@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ÅLESUND - SWISS TRAVEL KNIFE V41</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <style>
+        :root { 
+            --primary: #002b6b; --primary-dark: #001a40;
+            --accent: #b91c1c; --success: #15803d; 
+            --running: #d97706; --skipped: #6b7280;
+            --visit-bg: #ffffff; --trans-bg: #111827;
+            --bg: #f3f4f6;
+            --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.2), 0 2px 4px -1px rgba(0, 0, 0, 0.1);
+        }
+        
+        body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: #000000; margin: 0; padding-bottom: 160px; line-height: 1.6; font-size: 17px; font-weight: 600; -webkit-font-smoothing: antialiased; }
+        .header-fixed { position: sticky; top: 0; z-index: 1000; background: var(--primary-dark); color: white; padding: 10px; box-shadow: 0 5px 20px rgba(0,0,0,0.5); border-bottom: 4px solid var(--accent); }
+        .header-grid { display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 8px; align-items: center; }
+        
+        .btn-back-main { background: #333; color: #fff; border: 1px solid #666; padding: 6px 10px; border-radius: 6px; font-weight: bold; text-decoration: none; font-size: 12px; white-space: nowrap; }
+        .ctrl-btn { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); color: white; width: 38px; height: 38px; border-radius: 8px; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; text-decoration: none; padding: 0; }
+        
+        .dl-container { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .dl-label { font-size: 9px; color: #cbd5e0; letter-spacing: 1px; text-transform: uppercase; }
+        #dl-time-disp { font-size: 22px; font-family: monospace; font-weight: 900; line-height: 1; }
+
+        .stats-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; font-size: 13px; font-weight: 900; background: rgba(0,0,0,0.3); padding: 5px 10px; border-radius: 6px; }
+        .progress-container { width: 100%; height: 8px; background: rgba(255,255,255,0.2); margin-top: 8px; border-radius: 4px; overflow: hidden; }
+        .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #ef4444, #f59e0b, #10b981); transition: width 0.6s; }
+
+        .container { padding: 15px; max-width: 700px; margin: auto; }
+        
+        .step-visit, .step-trans { background: var(--visit-bg); border-radius: 18px; padding: 22px; margin-bottom: 25px; border-left: 10px solid #94a3b8; box-shadow: var(--shadow-card); position: relative; transition: all 0.3s; }
+        .step-trans { background: var(--trans-bg); color: #f7fafc; border-left-color: #4b5563; }
+        
+        .step-visit.started { border-left-color: var(--running); background: #fffbeb; }
+        .step-trans.started { border-left-color: var(--running); background: #1e293b; }
+        .step-visit.done { border-left-color: var(--success); opacity: 0.6; }
+        .step-trans.done { border-left-color: var(--success); opacity: 0.6; }
+        
+        .step-visit.skipped, .step-trans.skipped { border-left-color: var(--skipped); opacity: 0.5; background: #e5e7eb; filter: grayscale(1); }
+        .step-visit.skipped .title, .step-trans.skipped .title { text-decoration: line-through; color: #6b7280; }
+
+        .title { font-size: 22px; font-weight: 900; margin: 10px 0; color: var(--primary); }
+        .step-trans .title { color: #f6e05e; }
+
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        .btn-act { text-align: center; padding: 12px; border-radius: 10px; color: white; font-weight: 900; text-decoration: none; text-transform: uppercase; font-size: 13px; border: none; cursor: pointer; }
+        .btn-maps { background: #2563eb; grid-column: span 2; }
+        .btn-wiki { background: #4b5563; } .btn-photo { background: var(--primary); }
+        .btn-audio { background: #7c3aed; color: white; width: 100%; padding: 15px; border: none; border-radius: 12px; font-weight: 900; cursor: pointer; margin-top: 10px;}
+        .btn-money { background: var(--success); color: white; width: 100%; border: none; padding: 12px; border-radius: 10px; font-weight: 900; cursor: pointer; margin-top: 10px; font-size: 14px; }
+        
+        .check-box { display:flex; justify-content:space-around; align-items:center; background:#f1f5f9; padding:12px; border-radius:8px; margin-top:15px; border: 1px solid #cbd5e0; }
+        .step-trans .check-box { background: #1f2937; border-color: #374151; }
+        .check-label { font-weight:900; display:flex; align-items:center; gap:8px; cursor:pointer; font-size:14px; }
+        .check-label.lbl-start { color: var(--running); }
+        .check-label.lbl-done { color: var(--success); }
+        input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--success); }
+
+        #tactical-hud { position: fixed; bottom: 0; left: 0; width: 100%; z-index: 9990; background: #1f2937; color: white; padding: 10px 5px; display: grid; grid-template-columns: 1fr 1fr 1fr; text-align: center; align-items: center; border-top: 4px solid #4b5563; }
+        .hud-val { font-size: 19px; font-weight: 900; font-family: monospace; }
+        .hud-label { font-size: 10px; text-transform: uppercase; opacity: 0.8; }
+
+        .overlay-modal { position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,0.9); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+        .modal-card { background: white; color: black; padding: 25px; border-radius: 20px; width: 100%; max-width: 500px; position: relative; max-height: 85vh; overflow-y: auto; }
+        
+        details { background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0; margin-top: 15px; }
+        summary { font-weight: bold; cursor: pointer; }
+
+        @keyframes pulse-skull {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 0.7; text-shadow: 0 0 20px #ef4444; }
+            50% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; text-shadow: 0 0 50px #ef4444; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 0.7; text-shadow: 0 0 20px #ef4444; }
+        }
+        #skull-alert {
+            display: none; position: fixed; top: 50%; left: 50%; 
+            transform: translate(-50%, -50%); z-index: 9980; 
+            pointer-events: none; transition: all 1s ease;
+            animation: pulse-skull 1s infinite;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        #compass-rose {
+            position: relative; width: 220px; height: 220px; margin: 20px auto;
+            border-radius: 50%; border: 4px solid var(--primary-dark);
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="white" stroke="gray" stroke-width="1"/><text x="50" y="15" font-size="12" font-family="sans-serif" font-weight="bold" text-anchor="middle" fill="red">N</text><text x="50" y="93" font-size="10" font-family="sans-serif" text-anchor="middle" fill="gray">S</text><text x="10" y="54" font-size="10" font-family="sans-serif" text-anchor="middle" fill="gray">W</text><text x="90" y="54" font-size="10" font-family="sans-serif" text-anchor="middle" fill="gray">E</text></svg>') no-repeat center center;
+            background-size: cover; box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        }
+        #compass-arrow {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            transition: transform 0.1s linear;
+        }
+
+        .edc-panel {
+            background: #e2e8f0; border: 2px solid #cbd5e0; border-radius: 12px; padding: 15px; margin-bottom: 25px; text-align: left;
+        }
+        .edc-btn {
+            background: #1e293b; color: white; border: none; padding: 12px; border-radius: 8px; width: 100%; font-weight: bold; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; margin-bottom: 8px;
+        }
+        .edc-btn:hover { background: #334155; }
+    </style>
+</head>
+<body>
+
+    <div class="header-fixed">
+        <div class="header-grid">
+            <a href="fiordi_2026.html" class="btn-back-main">🔙 MENU</a>
+            
+            <div class="dl-container">
+                <div class="dl-label">DEADLINE</div>
+                <div id="dl-time-disp">16:00</div>
+            </div>
+            
+            <button class="ctrl-btn" onclick="openDiary()" title="Diario">📝</button>
+            <button class="ctrl-btn" onclick="openQRScanner()" title="Scanner NATIVO QR">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="square"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><path d="M3 14h7v7H3z"></path><path d="M6 6h1v1H6zM17 6h1v1h-1zM17 17h1v1h-1zM14 9h7M9 14v7M3 9h7M14 15h7M3 15h7"></path></svg>
+            </button>
+            <button class="ctrl-btn" onclick="changeDeadline()" title="Impostazioni">⚙️</button>
+        </div>
+        <div class="stats-bar">
+            <div>👣 KM: <span id="live-km">0.0</span></div>
+            <div style="text-align:right;">💸 SPESA: <span id="live-cost">0</span> €</div>
+        </div>
+        <div class="progress-container"><div class="progress-bar" id="prog-bar"></div></div>
+    </div>
+
+    <div id="skull-alert">☠️</div>
+    <div id="map-container" style="height:320px; background:#ddd; border-bottom:5px solid var(--primary);"></div>
+    <div class="container" id="tour-steps"></div>
+
+    <div class="container" style="text-align:center; margin-bottom: 30px;">
+        <button onclick="downloadHtml()" style="background:#4b5563; color:white; border:none; padding:15px; border-radius:12px; font-weight:900; font-size:16px; cursor:pointer; width:100%; margin-bottom:15px; box-shadow: 0 4px 6px rgba(0,0,0,0.2);">📄 SCARICA REPORT (UTF-8 FIX)</button>
+        <button onclick="hardReset()" style="background:#ef4444; color:white; border:none; padding:15px; border-radius:12px; font-weight:900; font-size:16px; cursor:pointer; width:100%; box-shadow: 0 4px 6px rgba(0,0,0,0.2);">⚠ HARD RESET SISTEMA ÅLESUND</button>
+    </div>
+
+    <div id="tactical-hud">
+        <div id="audio-bar" style="grid-column: span 3; background:#ef4444; display:none; padding:10px; cursor:pointer; font-weight:bold; margin-bottom:5px; border-radius:6px;" onclick="speechSynthesis.cancel()">🔇 STOP AUDIO GUIDA</div>
+        <div style="border-right: 1px solid rgba(255,255,255,0.2);"><span class="hud-label">🏁 ARRIVO LIVE</span><div class="hud-val" id="hud-eta">--:--</div></div>
+        <div style="border-right: 1px solid rgba(255,255,255,0.2);"><span class="hud-label">⏳ MANCA</span><div class="hud-val" id="hud-rem">--:--</div></div>
+        <div><span class="hud-label">⚡ DELTA</span><div class="hud-val" id="hud-delta">--</div></div>
+    </div>
+
+    <div id="overlay-start" class="overlay-modal" style="display:flex;">
+        <div class="modal-card" style="text-align:center;">
+            
+            <h2 style="color:var(--primary); margin-top:0; border-bottom:2px solid var(--primary); padding-bottom:5px;">⚙️ SINCRO CRONOS</h2>
+            <div style="display:flex; gap:10px; margin-top:15px; margin-bottom:20px;">
+                <div style="flex:1;">
+                    <div style="font-weight:bold; font-size:10px; color:#666;">SBARCO</div>
+                    <input type="time" id="start-time-input" value="09:00" style="font-size:24px; width:100%; text-align:center; border:2px solid var(--primary); border-radius:8px; padding:5px; font-weight:bold;">
+                </div>
+                <div style="flex:1;">
+                    <div style="font-weight:bold; font-size:10px; color:#b91c1c;">TUTTI A BORDO</div>
+                    <input type="time" id="deadline-input" value="16:00" style="font-size:24px; width:100%; text-align:center; border:2px solid var(--accent); border-radius:8px; padding:5px; font-weight:bold; color:var(--accent);">
+                </div>
+            </div>
+
+            <div class="edc-panel">
+                <div style="font-weight:900; font-size:12px; color:#475569; letter-spacing:1px; margin-bottom:10px;">🛠️ EDC SENSOR CHECK (PRE-FLIGHT)</div>
+                <p style="font-size:12px; line-height:1.4; color:#333; margin-top:0;">Effettua il test dei sensori hardware del dispositivo per garantire la sopravvivenza in ambiente esterno.</p>
+                
+                <button class="edc-btn" onclick="openQRScanner()" style="background:#b91c1c;">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z"></path><path d="M12 10v4"></path><path d="M10 12h4"></path></svg>
+                    TEST FOTOCAMERA (QR)
+                </button>
+                
+                <button class="edc-btn" onclick="openCompass()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+                    TEST BUSSOLA (GIROSCOPIO)
+                </button>
+            </div>
+
+            <button onclick="startTour()" style="background:var(--success); color:white; padding:18px; width:100%; border:none; border-radius:12px; font-weight:900; font-size:18px; cursor:pointer; box-shadow:0 4px 6px rgba(0,0,0,0.2);">🚀 AVVIA MISSIONE</button>
+        </div>
+    </div>
+
+    <div id="compass-modal" class="overlay-modal">
+        <div class="modal-card" style="text-align:center;">
+            <button onclick="closeCompass()" class="ctrl-btn" style="position:absolute; top:15px; right:15px; color:black; border-color:#ccc; z-index:100;">✕</button>
+            <h3 style="margin-top:0; color:var(--primary);">🧭 BUSSOLA TATTICA</h3>
+            <p style="font-size:13px; color:#666; margin-bottom:10px;">Se richiesto, consenti al browser di accedere al movimento.</p>
+            <div id="compass-rose">
+                <div id="compass-arrow">
+                    <div style="position:absolute; top:20px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:12px solid transparent; border-right:12px solid transparent; border-bottom:90px solid var(--accent);"></div>
+                    <div style="position:absolute; bottom:20px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:12px solid transparent; border-right:12px solid transparent; border-top:90px solid #cbd5e0;"></div>
+                </div>
+            </div>
+            <div id="compass-msg" style="font-weight:900; font-size:28px; margin:15px 0; color:var(--primary-dark);">--°</div>
+            <button onclick="startCompass()" style="background:var(--success); color:white; padding:15px; width:100%; border:none; border-radius:10px; font-weight:900; font-size:16px; cursor:pointer;">ATTIVA SENSORE GIROSCOPIO</button>
+        </div>
+    </div>
+
+    <div id="qr-modal" class="overlay-modal" style="z-index: 10005;">
+        <div class="modal-card" style="text-align:center; padding:20px;">
+            <button onclick="closeQR()" class="ctrl-btn" style="position:absolute; top:15px; right:15px; color:black; border-color:#ccc; z-index:100;">✕</button>
+            <h3 style="margin-top:0; color:var(--primary);">📷 SCANNER TATTICO</h3>
+            
+            <div id="qr-reader" style="width:100%; min-height:250px; background:#111; border-radius:10px; overflow:hidden; border:3px solid var(--primary); margin-bottom:15px;"></div>
+            <div id="qr-result" style="margin-top:10px; font-weight:bold; font-size:15px; word-wrap:break-word;">Inizializzazione...</div>
+        </div>
+    </div>
+
+    <div id="expense-modal" class="overlay-modal">
+        <div class="modal-card">
+            <button onclick="closeExpense()" class="ctrl-btn" style="position:absolute; top:15px; right:15px; color:black; border-color:#ccc;">✕</button>
+            <h3 style="margin-top:0; border-bottom: 2px solid var(--success); padding-bottom:10px;">💸 Spese Norvegia</h3>
+            <ul id="exp-list" style="list-style:none; padding:0; border:1px solid #ccc; border-radius:8px; max-height:150px; overflow-y:auto; margin:15px 0;"></ul>
+            <div id="exp-total" style="text-align:right; font-weight:900; font-size:22px; color:var(--success);">TOT: 0.00 €</div>
+            <div style="background: #f0fdf4; padding: 15px; border-radius: 12px; border: 2px solid #bbf7d0; margin-top: 15px;">
+                <div id="curr-preview" style="text-align:right; font-weight:bold; color:#15803d; height:20px;"></div>
+                <div style="display:flex; gap:10px;">
+                    <input type="number" id="exp-val" placeholder="0.00" style="flex:1; padding:10px; border:2px solid #ccc; border-radius:8px; font-size:16px; font-weight:bold;" oninput="updateConv()">
+                    <select id="exp-unit" onchange="updateConv()" style="padding:10px; border:2px solid #ccc; border-radius:8px; font-weight:bold; background:white;">
+                        <option value="NOK">NOK (Kr)</option>
+                        <option value="EUR">EUR (€)</option>
+                    </select>
+                </div>
+                <select id="exp-cat" style="width:100%; margin-top:10px; padding:10px; border:2px solid #ccc; border-radius:8px; font-weight:bold; background:white;">
+                    <option value="Cibo">🍔 Cibo / Caffè / Svele</option>
+                    <option value="Ticket">🎟️ Biglietti / Acquario</option>
+                    <option value="Taxi">🚕 Taxi / Bus</option>
+                    <option value="Souvenir">🎁 Souvenir / Maglioni</option>
+                </select>
+                <button onclick="addExp()" style="width:100%; margin-top:15px; background:var(--success); color:white; padding:15px; border:none; border-radius:8px; font-weight:bold; font-size:16px; cursor:pointer;">➕ AGGIUNGI SPESA</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="diary-modal" class="overlay-modal">
+        <div class="modal-card">
+            <button onclick="closeDiary()" class="ctrl-btn" style="position:absolute; top:15px; right:15px; color:black; border-color:#ccc;">✕</button>
+            <h3 style="margin-top:0; border-bottom: 2px solid var(--primary); padding-bottom:10px;">📝 Diario & Calendario</h3>
+            <div style="background:#f1f5f9; padding:15px; border-radius:8px; margin-top:15px;">
+                <input type="time" id="timer-time" style="width:100%; padding:10px; margin-bottom:10px; border:1px solid #ccc; border-radius:6px;">
+                <input type="text" id="timer-note" placeholder="Es: Taxi per rientro..." style="width:100%; padding:10px; margin-bottom:10px; border:1px solid #ccc; border-radius:6px;">
+                <div style="display:flex; gap:8px;">
+                    <button onclick="saveTimer()" style="flex:1; background:var(--primary); color:white; padding:12px; border:none; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer;">💾 DIARIO LOCALE</button>
+                    <button onclick="addToGoogleCalendar()" style="flex:1; background:#ea4335; color:white; padding:12px; border:none; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer;">🗓️ GOOGLE CALENDAR</button>
+                </div>
+            </div>
+            <ul id="timer-list" style="margin-top:20px; padding-left:0; font-size:15px; list-style:none;"></ul>
+        </div>
+    </div>
+
+    <script>
+        const RATE_NOK = 0.086; 
+
+        // ENCICLOPEDIA ÅLESUND - V41 (COMPLETA)
+        const steps = [
+            { type: 'V', id: 1, dur: 35, skipped: false, title: "1. Canale Brosundet & Faro Molja", geo: [62.4724, 6.1504], wiki: "https://en.wikipedia.org/wiki/%C3%85lesund",
+              photo_tips: "Cammina lungo Notenesgata. Le vecchie rimesse per le barche (sjóboder) color giallo ocra e rosso scuro si specchiano perfettamente nell'acqua del canale. Abbassati a livello dell'acqua per una foto simmetrica pazzesca. In fondo al molo fotografa il pittoresco faro bianco e rosso (Molja Fyr).", 
+              storia: "Sceso dalla nave, sei immediatamente nel cuore pulsante di Ålesund. Questa città ha una storia che sembra la sceneggiatura di un film di Hollywood. Nella gelida e ventosa notte del 23 gennaio 1904, una mucca (o così narra la leggenda) rovesciò una lanterna in una fabbrica di margarina. A causa dei venti di burrasca, l'incendio si trasformò in un inferno di fuoco. In sole 16 ore, 850 case di legno andarono in fumo, lasciando 10.000 persone senza tetto nella neve artica. Il miracolo? Ci fu una sola vittima: una signora anziana che tornò indietro per salvare la borsa. La città risorse dalle ceneri in 3 anni grazie all'imperatore tedesco Guglielmo II e a giovani architetti norvegesi che applicarono l'esuberante stile Art Nouveau, infondendolo però di spirito vichingo.", 
+              cibo: "Sulla banchina, cerca le piccole barche dei pescatori locali. Spesso vendono cartocci di gamberetti boreali freschissimi (Reker) pescati poche ore prima. Li puoi sgusciare e mangiare passeggiando come fanno i veri norvegesi.",
+              secret: "Guarda attentamente il piccolo Faro Molja. Non è solo un faro funzionante, ma è la 'Stanza numero 47' del lussuoso Hotel Brosundet! È una camera rotonda su due piani, considerata una delle stanze d'albergo più incredibili d'Europa. Dormire lì dentro, sferzati dalle onde dell'Oceano Atlantico, costa quasi 500€ a notte." },
+
+            { type: 'T', id: 101, dur: 10, skipped: false, dest: "Verso la Via Reale", dist: "0.4 km", distVal: 0.4, dir: "EST / NORD-EST", mezzo: "🥾 A PIEDI", 
+              info: "Attraversa il ponte storico 'Hellebroa' in ferro battuto. Sotto di te l'acqua scorre veloce per le correnti di marea. Appena oltre il ponte, entra in Kongens Gate." },
+
+            { type: 'V', id: 2, dur: 25, skipped: false, title: "2. Kongens Gate (La Via dell'Art Nouveau)", geo: [62.4735, 6.1485],
+              photo_tips: "Cammina guardando verso l'alto. Punta lo zoom del telefono sui tetti degli edifici. Molti palazzi hanno torrette asimmetriche e guglie che sembrano castelli delle fiabe.", 
+              storia: "Benvenuto in Kongens Gate (La Strada del Re), l'arteria pedonale che rappresenta il capolavoro assoluto della ricostruzione. È considerata una delle strade in stile Jugendstil (Art Nouveau) più coerenti e intatte del mondo intero, alla pari con Riga o Bruxelles. Ogni palazzo fu disegnato per essere ignifugo, usando mattoni, pietra naturale e intonaco spesso. Gli architetti si sfidarono per creare le facciate più stravaganti.",
+              tips: "Entra nei negozi locali, molti hanno mantenuto gli stucchi originali del 1905.",
+              secret: "La firma vichinga: A differenza dell'Art Nouveau francese o belga (basato su fiori e rampicanti molli), gli architetti norvegesi erano molto nazionalisti. Se guardi le facciate di Kongens Gate noterai che tra le foglie sono nascosti dei dettagli inquietanti: teste di Troll, maschere vichinghe arrabbiate, navi drakkar e creature della mitologia norrena scolpite nella pietra dura." },
+
+            { type: 'T', id: 102, dur: 10, skipped: false, dest: "Verso Apotekertorget", dist: "0.3 km", distVal: 0.3, dir: "SUD-OVEST", mezzo: "🥾 A PIEDI", 
+              info: "Ritorna sui tuoi passi seguendo la curva della strada per arrivare ad Apotekertorget (La Piazza della Farmacia)." },
+
+            { type: 'V', id: 3, dur: 30, skipped: false, title: "3. La Farmacia del Cigno (Apoteket Svane)", geo: [62.4716, 6.1465], wiki: "https://www.jugendstilsenteret.no/",
+              photo_tips: "Posizionati al centro della piazza semicircolare. L'edificio grigio scuro a forma di torre di castello (con il cigno dorato sull'insegna) è magnifico. Scatta in verticale.", 
+              storia: "Questa piazza è il 'Santuario' della rinascita di Ålesund. L'edificio principale è l'antica Farmacia del Cigno, completata nel 1907 dall'architetto Hagbarth Schytte-Berg. Nota come l'edificio si curvi elegantemente seguendo la linea della strada e della costa. Oggi l'intera struttura ospita lo Jugendstilsenteret (il Centro Nazionale Art Nouveau).",
+              tips: "Non hai bisogno del biglietto a pagamento per vedere la parte migliore! Entra liberamente nella hall: ti ritroverai nell'antica bottega della farmacia, rimasta intoccata da oltre 100 anni. È un tripudio di boiserie in mogano massiccio intagliato, ripiani ricurvi, antiche bilance d'ottone e centinaia di vecchi barattoli originali in cui i farmacisti tenevano erbe, preparati e veleni letali.",
+              secret: "Nel seminterrato del museo c'è un'esposizione multimediale chiamata 'La Macchina del Tempo'. Ricrea perfettamente l'esperienza terrificante dell'incendio del 1904, con effetti di fumo, calore simulato e suoni della tempesta originale." },
+
+            { type: 'T', id: 103, dur: 15, skipped: false, dest: "Verso il Parco Byparken", dist: "0.6 km", distVal: 0.6, dir: "NORD", mezzo: "🥾 A PIEDI", 
+              info: "Attraversa nuovamente la strada e punta verso la grande collina alberata visibile dietro le case. Arriverai al Byparken, la base della montagna." },
+
+            { type: 'V', id: 4, dur: 60, skipped: false, title: "4. Byparken, Monte Aksla & Fjellstua (418 Gradini)", geo: [62.4743, 6.1628],
+              photo_tips: "Dalla terrazza del Fjellstua in cima, avrai LA FOTO DEFINITIVA. L'intero arcipelago di Ålesund si svela. La forma a 'gancio' della città che fende l'Oceano Atlantico è circondata dalle Alpi di Sunnmøre innevate. Usa il panorama del telefono.", 
+              storia: "Prima di salire, guarda l'obelisco nel parco Byparken: è dedicato al Kaiser Guglielmo II di Germania che, in vacanza sui fiordi, seppe dell'incendio e spedì quattro incrociatori carichi di cibo, medicine e case prefabbricate per salvare la popolazione. Ora... inizia la prova di forza! Devi affrontare 418 gradini di cemento per arrivare al Fjellstua Viewpoint (130 metri di altezza). Mentre sali, pensa che questa solida roccia nasconde un oscuro segreto: durante la Seconda Guerra Mondiale, le truppe naziste scavarono un gigantesco sistema di bunker, tunnel e postazioni di artiglieria proprio dentro la montagna per difendersi dagli attacchi alleati dal mare.", 
+              cibo: "Al Fjellstua Café in cima devi assolutamente premiare la fatica. Ordina una 'Svele'. È il comfort food norvegese per eccellenza (servito su tutti i traghetti): un soffice pancake piegato a mezzaluna, spalmato all'interno con burro montato e zucchero, oppure con fette di Brunost (il formaggio marrone al sapore di caramello). Accompagnalo con caffè bollente.",
+              secret: "La discesa segreta: Se non vuoi spaccarti i legamenti crociati rifacendo i 418 gradini in discesa, esci dal parcheggio dietro il ristorante. C'è un sentiero asfaltato/sterrato (Vannspringdalen) che scende a zigzag nel bosco dolcemente e ti riporta alla base del parco cittadino senza alcuno sforzo!" },
+
+            { type: 'T', id: 104, dur: 20, skipped: false, dest: "Discesa e Rientro in Nave", dist: "1.2 km", distVal: 1.2, dir: "SUD-OVEST", mezzo: "🥾 DISCESA", 
+              info: "Finita la discesa, punta verso il mare aperto. La MSC Euribia (attraccata allo Storneskaia) è una montagna bianca facilmente visibile. Si torna alla base per il Pit-Stop logistico." },
+
+            { type: 'V', id: 5, dur: 55, skipped: false, title: "5. Pranzo Tattico a Bordo (Ore 12:00)", geo: [62.4705, 6.1530],
+              photo_tips: "Dal ponte 15 (Piscine) o dalle vetrate del Buffet, scatta una foto verso la collina del Monte Aksla che hai appena dominato. Ti renderai conto di quanto in alto sei arrivato a piedi.", 
+              storia: "Mossa da vero Maestro della Logistica! Dato che il porto di Ålesund è letteralmente fuso col centro storico, puoi usare la nave come il tuo hotel personale. A terra, in Norvegia, un hamburger basico con una birra ti sfila facilmente 40 o 50 Euro dal portafoglio. A mezzogiorno in punto a bordo, il 90% dei crocieristi è a sudare in escursione. Tu avrai l'intero buffet immacolato a tua disposizione. Nessuna fila al grill, pasta appena saltata, pizza fumante e distributori d'acqua liberi. Usa la cabina per una doccia rapida o per usare un bagno comodo prima del secondo round.", 
+              cibo: "Ricarica pesante. Proteine e carboidrati. Il pomeriggio prevede l'esplorazione dell'immenso Parco Oceanico, quindi mangia a volontà e bevi molta acqua." },
+
+            { type: 'T', id: 105, dur: 15, skipped: false, dest: "Taxi/Bus per L'Acquario", dist: "3.5 km", distVal: 3.5, dir: "OVEST", mezzo: "🚕 TRASPORTO VELOCE", 
+              info: "Scendi nuovamente dalla nave. Dirigiti alla Skateflukaia (il terminal dei bus a due passi dal porto) per prendere la navetta o salta su un taxi. L'acquario è a soli 5/10 minuti di guida." },
+
+            { type: 'V', id: 6, dur: 100, skipped: false, title: "6. Atlantic Sea Park (Acquario Artico)", geo: [62.4636, 6.0945], wiki: "https://atlanterhavsparken.no/en",
+              photo_tips: "Incolla letteralmente la lente del telefono all'enorme pannello in acrilico della vasca oceanica (Atlanterhavstanken). La luce blu profondo e i banchi di aringhe che formano 'tornado' argentati creano foto pazzesche.", 
+              storia: "L'Atlanterhavsparken non è il solito acquario commerciale. È uno dei parchi marini di acqua salata più grandi e spettacolari del Nord Europa, ma la sua vera particolarità è che è costruito interamente incastonato nella scogliera grezza della costa, di fronte alle gelide correnti del nord. Qui non troverai pesci pagliaccio o coralli tropicali: il parco è dedicato al 100% all'incredibile fauna estrema dei fiordi profondi e dell'Oceano Atlantico Settentrionale.", 
+              tips: "Cerca di essere alla grande vasca oceanica (4 milioni di litri di acqua pompata direttamente dall'oceano) tra le 13:00 e le 14:00 (verifica gli orari in cassa). Si tiene l'incredibile 'Diving Show': un subacqueo esperto si immerge senza gabbia e dà da mangiare a mano a squali, colossali halibut (che sembrano tappeti volanti) e famelici merluzzi norvegesi.",
+              secret: "Non fermarti solo all'interno. L'acquario ha un'immensa area esterna selvaggia (Selbukta). Hanno recintato un'intera baia naturale dove le foche e le lontre norvegesi nuotano libere nel vero oceano. C'è anche una grande colonia vivace di Pinguini di Humboldt che si tuffano a velocità proiettile." },
+
+            { type: 'T', id: 106, dur: 20, skipped: false, dest: "Ritorno (Tutti a Bordo ore 16:00)", dist: "3.5 km", distVal: 3.5, dir: "EST", mezzo: "🚕 TAXI / NAVETTA", 
+              info: "Prendi la navetta dell'acquario (spesso compresa nel biglietto estivo) o fai chiamare un taxi dalla reception. Occhio all'orologio, alle 16:00 i marinai ritirano la passerella!" }
+        ];
+
+        let tourStartTime = 0;
+        let deadlineStr = "16:00"; 
+        let map;
+        let mapMarkers = [];
+        let mapPolyline = null;
+
+        window.onload = () => {
+            initMap();
+            const savedStart = localStorage.getItem('alesund_chronos_start');
+            const savedDead = localStorage.getItem('alesund_chronos_deadline');
+            
+            if(savedStart && savedDead) {
+                tourStartTime = parseInt(savedStart);
+                deadlineStr = savedDead;
+                document.getElementById('overlay-start').style.display = 'none';
+                loadState(); recalc(); renderSteps(); 
+            }
+        };
+
+        function initMap() {
+            try {
+                map = L.map('map-container').setView([62.468, 6.120], 13);
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png').addTo(map);
+            } catch(e) { console.log("Mappa offline o errore Leaflet."); }
+        }
+
+        function updateMap() {
+            if(!map) return;
+            mapMarkers.forEach(m => map.removeLayer(m));
+            if(mapPolyline) map.removeLayer(mapPolyline);
+            mapMarkers = [];
+            
+            let pts = [];
+            let iconCounter = 1;
+            
+            steps.forEach(s => {
+                if(s.geo && s.type === 'V') {
+                    const isSkipped = s.skipped ? 'skipped' : '';
+                    const isDone = s.done ? 'visited' : '';
+                    
+                    const iconHtml = `<div class="map-number-icon ${isSkipped} ${isDone}" style="background:${s.done?'#15803d':(s.skipped?'#6b7280':'#b91c1c')}; color:white; border-radius:50%; width:24px; height:24px; display:flex; align-items:center; justify-content:center; font-weight:bold; border:2px solid white; box-shadow:0 2px 4px rgba(0,0,0,0.5);">${iconCounter}</div>`;
+                    const customIcon = L.divIcon({ html: iconHtml, className: '', iconSize: [28,28], iconAnchor: [14,14] });
+                    
+                    const marker = L.marker(s.geo, {icon: customIcon}).addTo(map).bindPopup(`<b>${s.title}</b>`);
+                    mapMarkers.push(marker);
+                    
+                    if(!s.skipped && !s.done) pts.push(s.geo); 
+                    iconCounter++;
+                }
+            });
+            
+            if(pts.length > 1) {
+                mapPolyline = L.polyline(pts, {color: '#ef4444', weight: 4, dashArray: '5, 10'}).addTo(map);
+                map.fitBounds(mapPolyline.getBounds(), {padding: [20,20]});
+            }
+        }
+
+        function startTour() {
+            const startVal = document.getElementById('start-time-input').value;
+            const deadVal = document.getElementById('deadline-input').value;
+            if(!startVal || !deadVal) return; 
+            
+            deadlineStr = deadVal;
+            const [h, m] = startVal.split(':').map(Number);
+            const now = new Date(); 
+            now.setHours(h, m, 0, 0);
+            tourStartTime = now.getTime();
+            
+            localStorage.setItem('alesund_chronos_start', tourStartTime);
+            localStorage.setItem('alesund_chronos_deadline', deadlineStr);
+            
+            document.getElementById('overlay-start').style.display = 'none';
+            recalc(); renderSteps();
+        }
+
+        function saveState() {
+            const state = steps.map(s => ({ id: s.id, skipped: s.skipped, started: s.started, done: s.done }));
+            localStorage.setItem('alesund_step_state', JSON.stringify(state));
+        }
+
+        function loadState() {
+            const stateStr = localStorage.getItem('alesund_step_state');
+            if(stateStr) {
+                const state = JSON.parse(stateStr);
+                state.forEach(st => {
+                    const step = steps.find(s => s.id === st.id);
+                    if(step) { step.skipped = st.skipped; step.started = st.started; step.done = st.done; }
+                });
+            }
+        }
+
+        function recalc() {
+            if(!tourStartTime) return;
+            const realTimeNow = new Date().getTime();
+            let calcTime = (tourStartTime > realTimeNow) ? tourStartTime : realTimeNow;
+            let prevVisitSkipped = false;
+            
+            steps.forEach(s => {
+                if (s.type === 'T') {
+                    if (prevVisitSkipped) s.skipped = true;
+                    else if (s.userSkipped !== undefined) s.skipped = s.userSkipped; 
+                    else s.skipped = false; 
+                }
+                if (s.type === 'V') prevVisitSkipped = s.skipped;
+
+                if (s.done || s.skipped) {
+                    s.startStr = "--:--"; s.endStr = "Fatto";
+                } else {
+                    const d1 = new Date(calcTime);
+                    s.startStr = d1.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+                    calcTime += (s.dur || 0) * 60000;
+                    const d2 = new Date(calcTime);
+                    s.endStr = d2.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+                }
+            });
+            updateHUD(calcTime); saveState();
+        }
+
+        function updateHUD(finishTimeMs) {
+            const eta = new Date(finishTimeMs);
+            document.getElementById('hud-eta').innerText = eta.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+            
+            const [dh, dm] = deadlineStr.split(':').map(Number);
+            const dead = new Date(); dead.setHours(dh, dm, 0, 0);
+            const nowMs = new Date().getTime();
+            const leftMs = dead.getTime() - nowMs;
+            
+            const leftMins = Math.floor(leftMs / 60000);
+            const skull = document.getElementById('skull-alert');
+            if (leftMins <= 90 && leftMins > 0) {
+                skull.style.display = 'block';
+                let size = 80 + ((90 - leftMins) * 3); 
+                skull.style.fontSize = size + 'px';
+            } else {
+                skull.style.display = 'none';
+            }
+
+            if(leftMs > 0) {
+                const hh = Math.floor(leftMs/3600000);
+                const mm = Math.floor((leftMs%3600000)/60000);
+                document.getElementById('hud-rem').innerText = `${hh}h ${mm}m`;
+            } else {
+                document.getElementById('hud-rem').innerText = "SCADUTO";
+            }
+
+            const diffMins = Math.floor((dead.getTime() - finishTimeMs) / 60000);
+            const del = document.getElementById('hud-delta');
+            del.innerText = (diffMins >= 0 ? "+" : "") + diffMins + "m";
+            del.style.color = diffMins >= 0 ? "#4ade80" : "#ef4444";
+            document.getElementById('dl-time-disp').innerText = deadlineStr;
+        }
+
+        function updateTimesInDOM() {
+            steps.forEach(s => {
+                const timeSpan = document.getElementById(`time-${s.id}`);
+                if (timeSpan) {
+                    if (s.done || s.skipped) {
+                        timeSpan.innerText = "✓ FATTO"; timeSpan.style.background = s.done ? "var(--success)" : "var(--skipped)"; timeSpan.style.color = "white";
+                    } else {
+                        timeSpan.innerText = `${s.startStr} - ${s.endStr}`; timeSpan.style.background = "#e2e8f0"; timeSpan.style.color = "#333";
+                    }
+                }
+            });
+        }
+
+        function renderSteps() {
+            const c = document.getElementById('tour-steps'); c.innerHTML = ''; let visitCounter = 1;
+            steps.forEach((s, idx) => {
+                if (s.type === 'T' && s.skipped) return; 
+                const isSkipped = s.skipped ? 'skipped' : ''; const isStarted = s.started ? 'started' : ''; const isDone = s.done ? 'done' : '';
+                let stepNumStr = s.type === 'V' ? `TAPPA ${visitCounter++}` : `TRASFERIMENTO`;
+                const safeQuery = encodeURIComponent("Alesund Norway " + (s.title || "").replace(/[0-9.]/g, '') + " tourism");
+                const textDesc = s.storia || s.desc || ''; const textPhoto = s.photo_tips || s.photo || ''; const distText = s.dist || (s.distVal ? s.distVal + ' km' : '');
+
+                let html = `
+                <div class="step-${s.type === 'V' ? 'visit' : 'trans'} ${isSkipped} ${isStarted} ${isDone}" id="step-${s.id}">
+                    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:10px;">
+                        <span style="font-size:12px; font-weight:bold; color:var(--running);">${stepNumStr}</span>
+                        <span id="time-${s.id}" style="font-weight:900; background:${(s.done||s.skipped)?'#cbd5e0':'#e2e8f0'}; padding:4px 8px; border-radius:6px; font-size:13px; color:${(s.done||s.skipped)?'#fff':'#333'}; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+                            ${(s.done||s.skipped) ? '✓ FATTO' : (s.startStr + ' - ' + s.endStr)}
+                        </span>
+                        <button onclick="toggleSkip(${idx})" style="background:${s.skipped ? '#2563eb' : '#ef4444'}; color:white; border:none; border-radius:6px; padding:5px 12px; font-weight:bold; cursor:pointer;">${s.skipped ? 'RIPRISTINA' : 'SALTA'}</button>
+                    </div>
+                    
+                    <div class="title">${s.type === 'V' ? s.title : '👣 ' + (s.dest || '')}</div>
+                    
+                    ${s.type === 'V' ? `
+                        <button class="btn-audio" onclick="speakText('${(s.title||'').replace(/'/g, "\\'")}', '${textDesc.replace(/'/g, "\\'")}')">🎧 ASCOLTA GUIDA AUDIO</button>
+                        
+                        <details>
+                            <summary>📖 ENCICLOPEDIA E SEGRETI</summary>
+                            <p style="font-size:15px; margin-top:10px;">${textDesc}</p>
+                            ${s.tips ? `<p style="font-size:14px;">💡 <b>Consiglio:</b> ${s.tips}</p>` : ''}
+                            ${s.secret ? `<div style="background:#dcfce7; padding:10px; border-left:4px solid #16a34a; font-size:14px; margin-top:10px;">🕵️ <b>Segreto:</b> ${s.secret}</div>` : ''}
+                            ${s.cibo ? `<p style="font-size:14px; margin-top:10px;">🍔 <b>Cibo:</b> ${s.cibo}</p>` : ''}
+                            ${textPhoto ? `<p style="font-size:14px; margin-top:10px;">📸 <b>Scatto:</b> ${textPhoto}</p>` : ''}
+                        </details>
+                        
+                        <div class="btn-grid">
+                            ${s.geo ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${s.geo[0]},${s.geo[1]}&travelmode=walking" class="btn-act btn-maps" target="_blank">🗺️ NAVIGA CON MAPS</a>` : ''}
+                            ${s.wiki ? `<a href="${s.wiki}" class="btn-act btn-wiki" target="_blank">WIKI</a>` : ''}
+                            <a href="https://www.google.com/search?tbm=isch&q=${safeQuery}" class="btn-act btn-photo" target="_blank">📸 FOTO</a>
+                        </div>
+                        
+                        <button onclick="openExpense('${(s.title||'').replace(/'/g, "\\'")}')" class="btn-money">💸 AGGIUNGI SPESA / TICKET</button>
+                    ` : `
+                        <p style="font-size:14px; margin-top:5px;">${s.info || ''}</p>
+                        <div style="font-size:13px; margin-top:15px; color:#cbd5e0; background:rgba(255,255,255,0.08); padding:15px; border-radius:8px; border: 1px solid rgba(255,255,255,0.2);">
+                            <div style="margin-bottom:8px;">⏳ <b>DURATA:</b> <span style="color:#f6e05e; font-size:15px;">${s.dur} minuti</span></div>
+                            <div style="margin-bottom:8px;">🧭 <b>DIREZIONE:</b> <span style="color:#63b3ed; font-size:15px;">${s.dir || 'N/D'}</span></div>
+                            <div>📍 <b>DISTANZA:</b> <span style="color:#9ae6b4; font-size:15px;">${distText}</span></div>
+                        </div>
+                        <div style="font-size:14px; font-weight:bold; margin-top:15px; color:#a0aec0; text-transform:uppercase;">${s.mezzo ? '🚐 MEZZO: ' + s.mezzo : ''}</div>
+                        <button onclick="openCompass()" class="btn-act" style="background:#000; color:#fff; border:1px solid #666; margin-top:15px; display:block; width:100%;">🧭 APRI BUSSOLA NATIVA</button>
+                    `}
+                    
+                    <div class="check-box">
+                        <label class="check-label lbl-start">
+                            <input type="checkbox" onchange="toggleStarted(${idx})" ${s.started ? 'checked' : ''}> INIZIAT${s.type === 'V' ? 'A' : 'O'}
+                        </label>
+                        <label class="check-label lbl-done">
+                            <input type="checkbox" onchange="toggleDone(${idx})" ${s.done ? 'checked' : ''}> COMPLETAT${s.type === 'V' ? 'A' : 'O'}
+                        </label>
+                    </div>
+                </div>`;
+                c.appendChild(Object.assign(document.createElement('div'), {innerHTML: html}));
+            });
+            updateMap(); calculateStats();
+        }
+
+        function toggleSkip(idx) { steps[idx].skipped = !steps[idx].skipped; if (steps[idx].type === 'T') steps[idx].userSkipped = steps[idx].skipped; recalc(); renderSteps(); }
+        function toggleStarted(idx) { steps[idx].started = !steps[idx].started; saveState(); renderSteps(); }
+        function toggleDone(idx) { steps[idx].done = !steps[idx].done; if(steps[idx].done) steps[idx].started = true; saveState(); recalc(); renderSteps(); }
+        function speakText(t, d) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance("Tappa. " + t + ". " + d); u.lang = 'it-IT'; window.speechSynthesis.speak(u); document.getElementById('audio-bar').style.display = 'block'; }
+        
+        function calculateStats() {
+            const costs = JSON.parse(localStorage.getItem('alesund_costs') || "[]");
+            document.getElementById('live-cost').innerText = costs.reduce((a,b)=>a+b.val,0).toFixed(0);
+            let km = 0; let doneCount = 0; let totalVisits = 0;
+            steps.forEach(s => {
+                if(s.type === 'V') totalVisits++;
+                if(s.distVal && !s.skipped) km += s.distVal;
+                if(s.type === 'V' && (s.done || s.skipped)) doneCount++;
+            });
+            document.getElementById('live-km').innerText = km.toFixed(1);
+            document.getElementById('prog-bar').style.width = (totalVisits > 0 ? (doneCount / totalVisits) * 100 : 0) + "%";
+        }
+
+        // SPESE
+        function updateConv() { const val = parseFloat(document.getElementById('exp-val').value); const unit = document.getElementById('exp-unit').value; const prev = document.getElementById('curr-preview'); if(!val) { prev.innerText = ""; return; } if(unit === 'EUR') { prev.innerText = ""; } else { prev.innerText = `≈ ${(val * RATE_NOK).toFixed(2)} €`; } }
+        function addExp() { const rawVal = parseFloat(document.getElementById('exp-val').value); const curr = document.getElementById('exp-unit').value; let cat = document.getElementById('exp-cat').value; if(!rawVal) return; let finalEuroVal = curr === 'NOK' ? rawVal * RATE_NOK : rawVal; if(curr === 'NOK') cat += ` (${rawVal} NOK)`; const costs = JSON.parse(localStorage.getItem('alesund_costs') || "[]"); costs.push({desc: cat, val: finalEuroVal}); localStorage.setItem('alesund_costs', JSON.stringify(costs)); document.getElementById('exp-val').value = ''; updateConv(); renderExpList(); calculateStats(); }
+        function renderExpList() { const list = document.getElementById('exp-list'); list.innerHTML = ''; const costs = JSON.parse(localStorage.getItem('alesund_costs') || "[]"); let t = 0; costs.forEach((i) => { t += i.val; list.innerHTML += `<li style="padding:10px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center;"><span style="font-size:14px;">${i.desc}</span> <b style="font-size:16px;">${i.val.toFixed(2)}€</b></li>`; }); document.getElementById('exp-total').innerText = "TOT: " + t.toFixed(2) + " €"; }
+        function openExpense(title) { document.getElementById('expense-modal').style.display = 'flex'; renderExpList(); }
+        function closeExpense() { document.getElementById('expense-modal').style.display = 'none'; }
+
+        // DIARIO
+        function saveTimer() { const t = document.getElementById('timer-time').value; const n = document.getElementById('timer-note').value; if(!n) return; const timers = JSON.parse(localStorage.getItem('alesund_timers') || "[]"); timers.push({time: t, note: n, triggered: false}); localStorage.setItem('alesund_timers', JSON.stringify(timers)); document.getElementById('timer-note').value = ''; renderTimers(); }
+        function addToGoogleCalendar() { const time = document.getElementById('timer-time').value; const note = document.getElementById('timer-note').value; if(!note) { alert("Inserisci il testo!"); return; } const now = new Date(); const yyyy = now.getFullYear(); const mm = String(now.getMonth() + 1).padStart(2, '0'); const dd = String(now.getDate()).padStart(2, '0'); let datesParam = ""; if (time) { const [h, m] = time.split(':').map(Number); const endH = (h + 1) % 24; const sH = String(h).padStart(2, '0'); const sM = String(m).padStart(2, '0'); const eH = String(endH).padStart(2, '0'); datesParam = `&dates=${yyyy}${mm}${dd}T${sH}${sM}00/${yyyy}${mm}${dd}T${eH}${sM}00`; } else { let tomorrow = new Date(now); tomorrow.setDate(tomorrow.getDate() + 1); datesParam = `&dates=${yyyy}${mm}${dd}/${tomorrow.getFullYear()}${String(tomorrow.getMonth()+1).padStart(2,'0')}${String(tomorrow.getDate()).padStart(2,'0')}`; } window.open(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(note)}&details=${encodeURIComponent("Mission Control")}${datesParam}`, '_blank'); saveTimer(); }
+        function renderTimers() { const list = document.getElementById('timer-list'); list.innerHTML = ''; const timers = JSON.parse(localStorage.getItem('alesund_timers') || "[]"); timers.forEach(i => { list.innerHTML += `<li style="padding:8px; background:#f8fafc; margin-bottom:5px; border-left:4px solid var(--primary); border-radius:4px;"><b style="color:var(--primary);">${i.time || 'NOTA'}</b> - ${i.note}</li>`; }); }
+        function openDiary() { document.getElementById('diary-modal').style.display = 'flex'; renderTimers(); }
+        function closeDiary() { document.getElementById('diary-modal').style.display = 'none'; }
+
+        // BUSSOLA NATIVA
+        let compassHandler = null;
+        function openCompass() { document.getElementById('compass-modal').style.display = 'flex'; }
+        function closeCompass() { document.getElementById('compass-modal').style.display = 'none'; if (compassHandler) { window.removeEventListener('deviceorientation', compassHandler, true); window.removeEventListener('deviceorientationabsolute', compassHandler, true); compassHandler = null; } document.getElementById('compass-arrow').style.transform = `rotate(0deg)`; document.getElementById('compass-msg').innerText = '--°'; }
+        function startCompass() {
+            const arrow = document.getElementById('compass-arrow'); const msg = document.getElementById('compass-msg');
+            compassHandler = function(event) {
+                let heading;
+                if (event.webkitCompassHeading) { heading = event.webkitCompassHeading; } else if (event.absolute || event.alpha !== null) { heading = 360 - event.alpha; } else { msg.innerHTML = "Sensore assente"; return; }
+                arrow.style.transform = `rotate(${heading}deg)`; msg.innerHTML = `${Math.round(heading)}°`;
+            };
+            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                DeviceOrientationEvent.requestPermission().then(response => { if (response === 'granted') { window.addEventListener('deviceorientation', compassHandler, true); } else { msg.innerHTML = "Permesso Negato"; } }).catch(console.error);
+            } else { window.addEventListener('deviceorientationabsolute', compassHandler, true); window.addEventListener('deviceorientation', compassHandler, true); }
+        }
+
+        // ==========================================
+        // SCANNER QR CON RISOLUZIONE BLOCCO BROWSER
+        // ==========================================
+        let html5QrCode;
+        function openQRScanner() {
+            document.getElementById('qr-modal').style.display = 'flex';
+            const resultBox = document.getElementById('qr-result');
+            resultBox.innerText = "Inizializzazione fotocamera in corso...";
+            
+            html5QrCode = new Html5Qrcode("qr-reader");
+            html5QrCode.start(
+              { facingMode: "environment" },
+              { fps: 10, qrbox: { width: 250, height: 250 } },
+              (decodedText, decodedResult) => {
+                resultBox.innerHTML = `<span style="color:var(--success);">Trovato:</span><br><br><a href="${decodedText}" target="_blank" style="word-break: break-all; color:var(--primary); text-decoration:underline; font-size:18px; padding:10px; border:2px solid var(--primary); border-radius:8px; display:inline-block; background:#f1f5f9;">🌐 APRI IL LINK TROVATO</a>`;
+                if(navigator.vibrate) navigator.vibrate(200);
+              },
+              (errorMessage) => {} // ignora i log continui di non-rilevamento
+            ).catch((err) => {
+              // ISTRUZIONI CHIARE IN CASO DI PERMESSI BLOCCATI
+              resultBox.innerHTML = `
+                <div style="background:#fef2f2; color:#b91c1c; border:2px solid #b91c1c; padding:15px; border-radius:10px; text-align:left; font-size:13px; line-height:1.5;">
+                    <b style="font-size:16px;">⛔ ACCESSO FOTOCAMERA NEGATO</b><br><br>
+                    Il browser ha bloccato la fotocamera. Per sbloccarla:<br><br>
+                    <b>1.</b> Clicca sull'icona 🔒 <b>(Lucchetto o Impostazioni)</b> in alto nella barra degli indirizzi del browser.<br>
+                    <b>2.</b> Clicca su <b>Permessi</b> (o "Impostazioni sito").<br>
+                    <b>3.</b> Consenti l'utilizzo della <b>Fotocamera</b>.<br>
+                    <b>4.</b> Ricarica questa pagina.
+                </div>`;
+            });
+        }
+
+        function closeQR() {
+            document.getElementById('qr-modal').style.display = 'none';
+            if (html5QrCode) { html5QrCode.stop().then(() => { html5QrCode.clear(); }).catch(err => console.log(err)); }
+        }
+
+        setInterval(() => {
+            if(tourStartTime) { recalc(); updateTimesInDOM(); }
+            const now = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+            const timers = JSON.parse(localStorage.getItem('alesund_timers') || "[]");
+            let changed = false;
+            timers.forEach(i => {
+                if(i.time && i.time <= now && !i.triggered) {
+                    alert("⏰ PROMEMORIA: " + i.note);
+                    try { speakText("Promemoria", i.note); } catch(e){} 
+                    i.triggered = true; changed = true;
+                }
+            });
+            if(changed) localStorage.setItem('alesund_timers', JSON.stringify(timers));
+        }, 30000);
+
+        function changeDeadline() { const n = prompt("Nuova Deadline (Tutti a bordo) HH:MM?", deadlineStr); if(n) { deadlineStr = n; localStorage.setItem('alesund_chronos_deadline', n); recalc(); renderSteps(); } }
+        function hardReset() { if(confirm("⚠ ATTENZIONE! Cancellerà TUTTI i dati di Ålesund salvati. Sei sicuro?")) { localStorage.clear(); location.reload(); } }
+        function downloadHtml() { const htmlContent = document.documentElement.outerHTML; const blob = new Blob(["\uFEFF", htmlContent], {type: 'text/html;charset=utf-8'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Report_Alesund_${new Date().toISOString().slice(0,10)}.html`; a.click(); }
+    </script>
+</body>
+</html>
